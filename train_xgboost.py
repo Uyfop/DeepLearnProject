@@ -13,11 +13,9 @@ PLOTS_DIR = os.path.join(BASE_DIR, "plots")
 os.makedirs(MODELS_DIR, exist_ok=True)
 os.makedirs(PLOTS_DIR, exist_ok=True)
 
-WINDOW_SIZE = 30 # Zostawiamy dla wyrównania dni testowych z modelem LSTM
+WINDOW_SIZE = 30
 
-# ---------------------------------------------------------
-# 1. INŻYNIERIA CECH
-# ---------------------------------------------------------
+
 print("Wczytywanie i generowanie wskaźników...")
 df = pd.read_csv(INPUT)
 df["date"] = pd.to_datetime(df["date"])
@@ -43,12 +41,10 @@ features = ["return", "vol_change", "SMA_7", "SMA_14", "RSI_14", "volatility_7",
 data_X = df[features].values
 data_y = df["target_up"].values
 
-# ---------------------------------------------------------
-# 2. PRZYGOTOWANIE DANYCH (Płaskie wiersze zamiast okien 3D)
-# ---------------------------------------------------------
+
 X_raw, y_raw = [], []
 for i in range(WINDOW_SIZE, len(data_X)):
-    # Bierzemy tylko "dzisiejszy" zestaw 10 wskaźników
+
     X_raw.append(data_X[i - 1]) 
     y_raw.append(data_y[i - 1])
 
@@ -64,24 +60,19 @@ y_test = y_raw[train_size:]
 
 print(f"Rozpoczęto trening XGBoost na {len(X_train)} próbkach...")
 
-# ---------------------------------------------------------
-# 3. TRENING MODELU XGBOOST
-# ---------------------------------------------------------
+
 model = xgb.XGBClassifier(
-    n_estimators=200,        # Ilość drzew
-    learning_rate=0.05,      # Wolniejsze uczenie zazwyczaj daje lepszą generalizację
-    max_depth=4,             # Płytkie drzewa zapobiegają uczeniu się szumu na pamięć
-    subsample=0.8,           # Losowanie wierszy
-    colsample_bytree=0.8,    # Losowanie kolumn (cech)
+    n_estimators=200,  
+    learning_rate=0.05,
+    max_depth=4,
+    subsample=0.8,
+    colsample_bytree=0.8,
     random_state=42,
     eval_metric='logloss'
 )
 
 model.fit(X_train, y_train)
 
-# ---------------------------------------------------------
-# 4. EWALUACJA
-# ---------------------------------------------------------
 preds = model.predict(X_test)
 
 print("\n=== RAPORT XGBOOST (Zbiór testowy) ===")
@@ -91,14 +82,9 @@ model_path = os.path.join(MODELS_DIR, "xgboost_classifier.json")
 model.save_model(model_path)
 print(f"\nZapisano model: {model_path}")
 
-# ---------------------------------------------------------
-# 5. GENEROWANIE WYKRESU WAŻNOŚCI CECH
-# ---------------------------------------------------------
-# Przypisujemy prawdziwe nazwy kolumn, żeby wykres był czytelny
 model.get_booster().feature_names = features
 
 plt.figure(figsize=(10, 6))
-# 'gain' pokazuje, jak mocno dana cecha poprawiała trafność predykcji
 xgb.plot_importance(model, importance_type='gain', max_num_features=10, 
                     title='Ważność Cech - Zysk Informacyjny (XGBoost)', 
                     xlabel='Zysk (Gain)', ylabel='Wskaźniki giełdowe',
